@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "PanditJii AI",
+    "slug": "panditjii-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.panditjii.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E8650A",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.panditjii.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "जाप गिनने और पंडित जी से बोलकर पूछने के लिए PanditJii AI को माइक चाहिए।",
+          "speechRecognitionPermission": "आपके बोले मंत्र गिनने और बोलकर पूछे सवाल समझने के लिए PanditJii AI को आवाज़ पहचानने की अनुमति चाहिए।"
+        }
+      ],
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "पंडित जी को पूजा या सामग्री की फ़ोटो दिखाने के लिए PanditJii AI को फ़ोटो चाहिए।",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ]
+  }
+}
