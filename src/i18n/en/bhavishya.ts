@@ -165,4 +165,8 @@ export const bhavishya: Record<string, string> = {
   "अपना नाम लिखें": "Enter your name",
   "10 अंकों का सही मोबाइल नंबर लिखें, या खाली छोड़ दें": "Enter a valid 10-digit mobile number, or leave it empty",
   "आगे बढ़ने के लिए नियम और गोपनीयता नीति से सहमति दें": "Please agree to the Terms and Privacy Policy to continue",
+  // demo login
+  "डेमो लॉगिन, बिना खाते के ऐप देखें": "Demo login, see the app without an account",
+  "▶  डेमो लॉगिन": "▶  Demo login",
+  "बिना ईमेल-पासवर्ड के ऐप देखें": "See the app without email or password",
 };

@@ -268,6 +268,12 @@ export default function Welcome({ lang, onLang, onContinue }: Props) {
             <Social label="Facebook" a11y={t('{name} से जारी रखें', { name: 'Facebook' })} icon={<FacebookIcon />} onPress={() => onContinue()} />
           </View>
 
+          {/* demo login: straight into the app with the demo user, no email or password */}
+          <Pressable onPress={() => onContinue()} accessibilityRole="button" accessibilityLabel={t('डेमो लॉगिन, बिना खाते के ऐप देखें')} style={({ pressed }) => [styles.demoBtn, pressed && { opacity: 0.85 }]}>
+            <Text style={styles.demoBtnText}>{t('▶  डेमो लॉगिन')}</Text>
+            <Text style={styles.demoBtnSub}>{t('बिना ईमेल-पासवर्ड के ऐप देखें')}</Text>
+          </Pressable>
+
           <Text style={styles.note}>{t('आपका ईमेल सिर्फ़ login और पूजा के लिए इस्तेमाल होगा।')}</Text>
           <Text style={styles.demo}>{t('डेमो: अभी असली login नहीं जुड़ा है, कोई भी बटन आगे बढ़ा देगा। पासवर्ड कहीं सेव नहीं होता।')}</Text>
         </ScrollView>
@@ -376,5 +382,8 @@ const styles = StyleSheet.create({
   boxOn: { backgroundColor: colors.saffron },
   boxTick: { color: colors.white, fontSize: 15, fontWeight: '800' },
   agreeText: { flex: 1, fontSize: 14, color: colors.ink },
+  demoBtn: { marginTop: 12, minHeight: 58, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.saffron, backgroundColor: '#FFF7ED', alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
+  demoBtnText: { fontSize: 16, fontWeight: '700', color: colors.saffron },
+  demoBtnSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   demo: { fontSize: 11.5, color: '#9A3412', textAlign: 'center', marginTop: 4 },
 });
