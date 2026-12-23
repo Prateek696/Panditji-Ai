@@ -44,6 +44,10 @@ function loadName(): string {
   try { return Storage.getItemSync('user-name') ?? DEMO_NAME; } catch { return DEMO_NAME; }
 }
 
+function loadPhone(): string | null {
+  try { return Storage.getItemSync('user-phone'); } catch { return null; }
+}
+
 export default function App() {
   const [USER_NAME, setUserName] = useState(loadName);
   // Profile settings (voice, reminders, city). Loaded first: it sets the city the panchang uses.
@@ -253,6 +257,8 @@ export default function App() {
           onJaap={() => { setJaapFrom('profile'); setScreen('jaap'); }}
           onAskRemind={() => runSync(true, true)}
           onBack={() => setScreen('home')}
+          onName={(n) => { const full = `${n} जी`; setUserName(full); Storage.setItem('user-name', full).catch(() => {}); }}
+          phone={loadPhone()}
         />
       );
       break;

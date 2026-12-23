@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Storage } from 'expo-sqlite/kv-store';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BottomNav, { type Tab } from '../components/BottomNav';
@@ -15,6 +16,30 @@ import { useT } from '../i18n';
 const MONTHS = ['जन.', 'फ़र.', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अग.', 'सित.', 'अक्टू.', 'नव.', 'दिस.'];
 const istDate = (d: Date, tr: (hi: string) => string) => { const t = new Date(d.getTime() + 330 * 60000); return `${t.getUTCDate()} ${tr(MONTHS[t.getUTCMonth()])}`; };
 const num = (n: number) => n.toLocaleString('en-IN');
+
+// Avatar colours the user can cycle through by tapping the avatar (saved on the phone).
+const AVATAR_COLORS = [
+  { bg: '#FED7AA', fg: '#9A3412' },
+  { bg: '#FDE68A', fg: '#854D0E' },
+  { bg: '#BBF7D0', fg: '#166534' },
+  { bg: '#BFDBFE', fg: '#1E40AF' },
+  { bg: '#FBCFE8', fg: '#9D174D' },
+  { bg: '#DDD6FE', fg: '#5B21B6' },
+];
+const loadColor = () => { try { return Number(Storage.getItemSync('avatar-color') ?? 0) % AVATAR_COLORS.length; } catch { return 0; } };
+
+// Achievements: unlocked from what the user has already done.
+type Badge = { id: string; icon: string; title: string; need: string; have: number; goal: number };
+function badgesFor(doneCount: number, jaap: JaapState): Badge[] {
+  return [
+    { id: 'puja1', icon: '🙏', title: 'पहली पूजा', need: 'एक पूजा पूरी करें', have: doneCount, goal: 1 },
+    { id: 'puja5', icon: '🪔', title: '5 पूजाएँ', need: '5 पूजाएँ पूरी करें', have: doneCount, goal: 5 },
+    { id: 'mala1', icon: '📿', title: 'पहली माला', need: '108 जाप की एक माला पूरी करें', have: jaap.malas, goal: 1 },
+    { id: 'jaap1008', icon: '🕉️', title: '1008 जाप', need: 'कुल 1008 जाप करें', have: jaap.total, goal: 1008 },
+    { id: 'streak7', icon: '🔥', title: '7 दिन का क्रम', need: 'लगातार 7 दिन जाप करें', have: jaap.best, goal: 7 },
+    { id: 'streak21', icon: '🏆', title: '21 दिन का क्रम', need: 'लगातार 21 दिन जाप करें', have: jaap.best, goal: 21 },
+  ];
+}
 
 type Props = {
   name: string;
@@ -34,10 +59,21 @@ type Props = {
   onJaap: () => void;
   onAskRemind: () => void;
   onBack: () => void;
+  onName: (name: string) => void;
+  phone: string | null;
 };
 
-export default function Profile({ name, gotra, lang, doneCount, onLang, onEditGotra, onBhavishya, birthText, onLogout, onTab, settings, onSettings, remindStatus, jaap, onJaap, onAskRemind, onBack }: Props) {
+export default function Profile({ name, gotra, lang, doneCount, onLang, onEditGotra, onBhavishya, birthText, onLogout, onTab, settings, onSettings, remindStatus, jaap, onJaap, onAskRemind, onBack, onName, phone }: Props) {
   const t = useT();
+  const [color, setColor] = useState(loadColor);
+  const [nameSheet, setNameSheet] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [badge, setBadge] = useState<string | null>(null);
+  const av = AVATAR_COLORS[color];
+  const nextColor = () => { const c = (color + 1) % AVATAR_COLORS.length; setColor(c); Storage.setItem('avatar-color', String(c)).catch(() => {}); };
+  const plainName = name.replace(/\s*जी$/, '');
+  const openName = () => { setDraft(plainName); setNameSheet(true); };
+  const saveName = () => { const n = draft.trim(); if (n.length >= 2) { onName(n); setNameSheet(false); } };
   const [langSheet, setLangSheet] = useState(false);
   const [citySheet, setCitySheet] = useState(false);
   const [cityQuery, setCityQuery] = useState('');
@@ -63,6 +99,10 @@ export default function Profile({ name, gotra, lang, doneCount, onLang, onEditGo
   const cities = cq ? CITIES.filter((c) => c.name.includes(cq) || (c.en ?? '').toLowerCase().includes(cq)) : CITIES;
 
   const streak = liveStreak(jaap);
+  const inMala = jaap.total % 108;
+  const badges = badgesFor(doneCount, jaap);
+  const won = badges.filter((b) => b.have >= b.goal).length;
+  const sel = badges.find((b) => b.id === badge) ?? null;
   const mantra = MANTRAS.find((m) => m.id === jaap.mantra) ?? MANTRAS[0];
 
   const gotraText =
@@ -76,20 +116,34 @@ export default function Profile({ name, gotra, lang, doneCount, onLang, onEditGo
           <Text style={{ fontSize: 22, fontWeight: '800', color: colors.maroon }}>{t('मेरी प्रोफ़ाइल')}</Text>
         </View>
         <View style={styles.top}>
-          <View style={styles.avatar}><Text style={styles.avatarText}>{name.charAt(0)}</Text></View>
+          <Pressable onPress={nextColor} accessibilityRole="button" accessibilityLabel={t('फ़ोटो का रंग बदलें')} style={({ pressed }) => [styles.avatar, { backgroundColor: av.bg, transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+            <Text style={[styles.avatarText, { color: av.fg }]}>{plainName.charAt(0).toUpperCase()}</Text>
+            <View style={styles.avatarDot}><Text style={styles.avatarDotText}>🎨</Text></View>
+          </Pressable>
           <View style={{ flex: 1 }}>
-            <Text style={styles.h1}>{name}</Text>
-            <Text style={styles.sub}>{t('Google खाते से जुड़ा')}</Text>
+            <Text style={styles.h1} numberOfLines={1}>{name}</Text>
+            <Text style={styles.sub}>{phone ? `+91 ${phone.slice(0, 5)} ${phone.slice(5)}` : t('डेमो खाता · जानकारी सिर्फ़ इसी फ़ोन पर')}</Text>
           </View>
+          <Pressable onPress={openName} accessibilityRole="button" accessibilityLabel={t('नाम बदलें')} hitSlop={8} style={({ pressed }) => [styles.editBtn, pressed && { opacity: 0.7 }]}>
+            <Text style={styles.editText}>✎</Text>
+          </Pressable>
         </View>
 
         <View style={styles.sadhana}>
           <Text style={styles.sadhanaTitle}>{t('🪔 मेरी साधना')}</Text>
           <View style={styles.tiles}>
-            <Tile icon="🙏" n={num(doneCount)} label={t('पूजाएँ पूरी')} />
-            <Tile icon="📿" n={num(jaap.total)} label={t('कुल जाप · {n} माला', { n: num(jaap.malas) })} />
-            <Tile icon="🔥" n={num(streak)} label={t('दिन लगातार जाप')} />
-            <Tile icon="🏆" n={num(jaap.best)} label={t('सबसे लंबा क्रम (दिन)')} />
+            <Tile icon="🙏" n={num(doneCount)} label={t('पूजाएँ पूरी')} onPress={() => onTab('mine')} />
+            <Tile icon="📿" n={num(jaap.total)} label={t('कुल जाप · {n} माला', { n: num(jaap.malas) })} onPress={onJaap} />
+            <Tile icon="🔥" n={num(streak)} label={t('दिन लगातार जाप')} onPress={onJaap} />
+            <Tile icon="🏆" n={num(jaap.best)} label={t('सबसे लंबा क्रम (दिन)')} onPress={onJaap} />
+          </View>
+          <View style={styles.malaBox} accessible accessibilityLabel={t('अगली माला: {a} / 108', { a: inMala })}>
+            <View style={styles.malaHead}>
+              <Text style={styles.malaLabel}>{t('अगली माला')}</Text>
+              <Text style={styles.malaNum}>{inMala} / 108</Text>
+            </View>
+            <View style={styles.malaTrack}><View style={[styles.malaFill, { width: `${Math.max(2, (inMala / 108) * 100)}%` }]} /></View>
+            <Text style={styles.malaHint}>{t('{n} जाप और, फिर माला पूरी', { n: 108 - inMala })}</Text>
           </View>
           <Pressable onPress={onJaap} accessibilityRole="button" style={styles.mantraRow}>
             <View style={{ flex: 1 }}>
@@ -99,6 +153,38 @@ export default function Profile({ name, gotra, lang, doneCount, onLang, onEditGo
             <Text style={styles.mantraGo}>{jaap.today > 0 ? t('आज {n} ›', { n: num(jaap.today) }) : t('जाप करें ›')}</Text>
           </Pressable>
         </View>
+
+        <View style={styles.badgeHead}>
+          <Text style={styles.section}>{t('मेरी उपलब्धियाँ')}</Text>
+          <Text style={styles.badgeCount}>{won} / {badges.length}</Text>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 4 }}>
+          {badges.map((b) => {
+            const ok = b.have >= b.goal;
+            const on = b.id === badge;
+            return (
+              <Pressable key={b.id} onPress={() => setBadge(on ? null : b.id)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${t(b.title)}, ${ok ? t('मिल गई') : t('अभी बाकी')}`} style={({ pressed }) => [styles.badge, ok ? styles.badgeOk : styles.badgeLocked, on && styles.badgeOn, { transform: [{ scale: pressed ? 0.94 : 1 }] }]}>
+                <Text style={[styles.badgeIcon, !ok && { opacity: 0.35 }]}>{b.icon}</Text>
+                {!ok && <Text style={styles.lock}>🔒</Text>}
+                <Text style={[styles.badgeTitle, !ok && { color: colors.muted }]} numberOfLines={2}>{t(b.title)}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        {sel && (
+          <View style={styles.badgeCard}>
+            <Text style={styles.badgeCardTitle}>{sel.icon}  {t(sel.title)}</Text>
+            {sel.have >= sel.goal ? (
+              <Text style={styles.badgeCardText}>{t('✓ यह उपलब्धि आपको मिल गई है।')}</Text>
+            ) : (
+              <>
+                <Text style={styles.badgeCardText}>{t(sel.need)}</Text>
+                <View style={[styles.malaTrack, { backgroundColor: '#FDE7CF' }]}><View style={[styles.malaFill, { width: `${Math.max(3, Math.min(100, (sel.have / sel.goal) * 100))}%` }]} /></View>
+                <Text style={styles.badgeCardText}>{num(Math.min(sel.have, sel.goal))} / {num(sel.goal)}</Text>
+              </>
+            )}
+          </View>
+        )}
 
         <Text style={styles.section}>{t('मेरी जानकारी')}</Text>
         <View style={styles.group}>
@@ -130,6 +216,21 @@ export default function Profile({ name, gotra, lang, doneCount, onLang, onEditGo
         </Pressable>
       </ScrollView>
       <BottomNav active="profile" onTab={onTab} />
+
+      <Modal visible={nameSheet} transparent animationType="slide" onRequestClose={() => setNameSheet(false)}>
+        <Pressable style={styles.dim} onPress={() => setNameSheet(false)}>
+          <SafeAreaView edges={['bottom']} style={styles.sheet}>
+            <Pressable onPress={() => {}} style={{ gap: 12 }}>
+              <Text style={styles.sheetTitle}>{t('अपना नाम बदलें')}</Text>
+              <TextInput value={draft} onChangeText={setDraft} autoFocus placeholder={t('जैसे रमेश शर्मा')} placeholderTextColor="#A8937E" style={styles.nameInput} accessibilityLabel={t('पूरा नाम')} onSubmitEditing={saveName} returnKeyType="done" />
+              <Text style={styles.label}>{t('पंडित जी संकल्प और बातचीत में यही नाम लेंगे।')}</Text>
+              <Pressable onPress={saveName} disabled={draft.trim().length < 2} accessibilityRole="button" style={[styles.saveBtn, draft.trim().length < 2 && { opacity: 0.5 }]}>
+                <Text style={styles.saveText}>{t('सेव करें')}</Text>
+              </Pressable>
+            </Pressable>
+          </SafeAreaView>
+        </Pressable>
+      </Modal>
 
       <Modal visible={langSheet} transparent animationType="slide" onRequestClose={() => setLangSheet(false)}>
         <Pressable style={styles.dim} onPress={() => setLangSheet(false)}>
@@ -223,17 +324,47 @@ function Toggle({ label, sub, on, set, onPress }: { label: string; sub: string; 
   );
 }
 
-function Tile({ icon, n, label }: { icon: string; n: string; label: string }) {
+function Tile({ icon, n, label, onPress }: { icon: string; n: string; label: string; onPress: () => void }) {
   return (
-    <View style={styles.tile} accessible accessibilityLabel={`${n} ${label}`}>
-      <Text style={styles.tileIcon}>{icon}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${n} ${label}`} style={({ pressed }) => [styles.tile, pressed && { backgroundColor: 'rgba(255,237,213,0.18)', transform: [{ scale: 0.97 }] }]}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={styles.tileIcon}>{icon}</Text>
+        <Text style={styles.tileGo}>›</Text>
+      </View>
       <Text style={styles.tileNum}>{n}</Text>
       <Text style={styles.tileLabel}>{label}</Text>
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  avatarDot: { position: 'absolute', right: -4, bottom: -4, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.line },
+  avatarDotText: { fontSize: 12 },
+  editBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#FFEDD5', alignItems: 'center', justifyContent: 'center' },
+  editText: { fontSize: 18, color: colors.maroon },
+  tileGo: { fontSize: 20, color: '#FCD34D', opacity: 0.8 },
+  malaBox: { backgroundColor: 'rgba(255,237,213,0.08)', borderRadius: 12, padding: 12, gap: 6, borderWidth: 1, borderColor: 'rgba(212,162,76,0.35)' },
+  malaHead: { flexDirection: 'row', justifyContent: 'space-between' },
+  malaLabel: { fontSize: 14, fontWeight: '700', color: '#FDE68A' },
+  malaNum: { fontSize: 14, fontWeight: '700', color: '#FFEDD5' },
+  malaTrack: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,237,213,0.15)', overflow: 'hidden' },
+  malaFill: { height: 8, borderRadius: 4, backgroundColor: '#F59E0B' },
+  malaHint: { fontSize: 12, color: 'rgba(255,237,213,0.75)' },
+  badgeHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  badgeCount: { fontSize: 13, fontWeight: '700', color: colors.saffron },
+  badge: { width: 92, minHeight: 104, borderRadius: 16, padding: 10, alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1.5 },
+  badgeOk: { backgroundColor: '#FFF7ED', borderColor: '#F59E0B' },
+  badgeLocked: { backgroundColor: '#F5F5F4', borderColor: '#E7E5E4' },
+  badgeOn: { borderColor: colors.saffron, borderWidth: 2.5 },
+  badgeIcon: { fontSize: 30 },
+  lock: { position: 'absolute', top: 6, right: 8, fontSize: 12 },
+  badgeTitle: { fontSize: 12, fontWeight: '700', color: colors.maroon, textAlign: 'center' },
+  badgeCard: { backgroundColor: colors.white, borderRadius: 14, padding: 14, gap: 8, borderWidth: 1, borderColor: colors.line },
+  badgeCardTitle: { fontSize: 16, fontWeight: '700', color: colors.maroon },
+  badgeCardText: { fontSize: 13.5, color: colors.ink },
+  nameInput: { borderWidth: 1.5, borderColor: colors.line, borderRadius: 12, paddingHorizontal: 14, minHeight: 50, fontSize: 17, color: colors.ink, backgroundColor: '#FFFBF5' },
+  saveBtn: { backgroundColor: colors.saffron, borderRadius: 14, minHeight: 50, alignItems: 'center', justifyContent: 'center' },
+  saveText: { fontSize: 16, fontWeight: '700', color: colors.white },
   sadhana: { backgroundColor: '#3B1510', borderRadius: 18, padding: 14, gap: 12, borderWidth: 1.5, borderColor: '#D4A24C' },
   sadhanaTitle: { fontSize: 17, fontWeight: '800', color: '#FCD34D' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
